@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The three Mozaic logos, shown exactly as designed (never recolored or cropped).
 /// Files live in assets/images/:

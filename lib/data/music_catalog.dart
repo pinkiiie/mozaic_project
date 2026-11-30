@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Represents a Spotify-linked or catalog song playable on profiles, posts, and chats.
 class MusicTrack {

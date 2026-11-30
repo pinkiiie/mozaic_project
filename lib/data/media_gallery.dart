@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Represents either a bundled high-res photography asset or a procedural Y2K art plate.
 class GalleryMedia {
