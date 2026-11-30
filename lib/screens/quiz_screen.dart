@@ -1,12 +1,13 @@
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../quiz/personality.dart';
 import '../quiz/quiz_data.dart';
 import '../theme.dart';
 import '../widgets/aurora_background.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/y2k_visuals.dart';
 import 'result_screen.dart';
 
 class QuizScreen extends StatefulWidget {
@@ -19,7 +20,6 @@ class QuizScreen extends StatefulWidget {
 class _QuizScreenState extends State<QuizScreen> {
   final Random _rng = Random();
 
-  // Answers are shuffled for every question, so letters don't matter.
   late final List<List<Answer>> _options = [
     for (final q in quizQuestions) (List<Answer>.of(q.answers)..shuffle(_rng)),
   ];
@@ -51,7 +51,7 @@ class _QuizScreenState extends State<QuizScreen> {
       _picked[_index] = trait;
       _locked = true;
     });
-    await Future.delayed(const Duration(milliseconds: 280));
+    await Future.delayed(const Duration(milliseconds: 260));
     if (!mounted) return;
 
     if (_index < quizQuestions.length - 1) {
@@ -65,7 +65,6 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _finishOrTieBreak() {
-    // At most two tie-break questions, then a fixed order decides.
     final tied = _tieRounds < 2 ? tiedTraits(_scores) : <Trait>[];
     if (tied.isEmpty) {
       Navigator.of(context).pushReplacement(
@@ -103,21 +102,22 @@ class _QuizScreenState extends State<QuizScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: AuroraBackground(
+        pattern: 'grid',
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
+              constraints: const BoxConstraints(maxWidth: 540),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _header(),
+                    _header(context),
                     const SizedBox(height: 20),
                     Expanded(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        child: _inTieBreak ? _tieBreakView() : _questionView(),
+                        duration: const Duration(milliseconds: 240),
+                        child: _inTieBreak ? _tieBreakView(context) : _questionView(context),
                       ),
                     ),
                   ],
@@ -130,13 +130,14 @@ class _QuizScreenState extends State<QuizScreen> {
     );
   }
 
-  Widget _header() {
+  Widget _header(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     final value = _inTieBreak ? 1.0 : (_index + 1) / quizQuestions.length;
     return Row(
       children: [
         IconButton(
           onPressed: _inTieBreak ? null : _back,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: pal.text),
         ),
         const SizedBox(width: 4),
         Expanded(
@@ -145,21 +146,24 @@ class _QuizScreenState extends State<QuizScreen> {
             child: LinearProgressIndicator(
               value: value,
               minHeight: 8,
-              color: MozaicColors.lavender,
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
+              color: pal.accent,
+              backgroundColor: pal.border,
             ),
           ),
         ),
         const SizedBox(width: 12),
         Text(
-          _inTieBreak ? 'Last one' : '${_index + 1}/${quizQuestions.length}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          _inTieBreak ? 'Final' : '${_index + 1}/${quizQuestions.length}',
+          style: ProfileFonts.mono(12.5, color: pal.text, weight: FontWeight.w800),
         ),
+        const SizedBox(width: 8),
+        const ThemeModeButton(compact: true),
       ],
     );
   }
 
-  Widget _questionView() {
+  Widget _questionView(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     final question = quizQuestions[_index];
     final options = _options[_index];
 
@@ -170,17 +174,13 @@ class _QuizScreenState extends State<QuizScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            question.section,
-            style: const TextStyle(
-              color: MozaicColors.mint,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
+            question.section.toUpperCase(),
+            style: ProfileFonts.mono(12, color: MozaicColors.readableAccent(MozaicColors.mint, isDark: pal.isDark), weight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
             question.prompt,
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+            style: MozaicTheme.display(24, context: context),
           ),
           const SizedBox(height: 20),
           Expanded(
@@ -195,7 +195,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   onTap: () => _pick(answer.trait),
                   child: Text(
                     answer.text,
-                    style: const TextStyle(fontSize: 16, height: 1.3),
+                    style: TextStyle(fontSize: 15.5, height: 1.35, color: pal.text),
                   ),
                 );
               },
@@ -206,25 +206,22 @@ class _QuizScreenState extends State<QuizScreen> {
     );
   }
 
-  Widget _tieBreakView() {
+  Widget _tieBreakView(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     return Padding(
       key: const ValueKey('tie-break'),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Almost there',
-            style: TextStyle(
-              color: MozaicColors.mint,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
+          Text(
+            'ALMOST THERE',
+            style: ProfileFonts.mono(12, color: MozaicColors.readableAccent(MozaicColors.mint, isDark: pal.isDark), weight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Which of these sounds most like you?',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+            style: MozaicTheme.display(24, context: context),
           ),
           const SizedBox(height: 20),
           for (final trait in _tieOptions)
@@ -235,7 +232,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 onTap: () => _pickTieBreak(trait),
                 child: Text(
                   trait.tieBreakText,
-                  style: const TextStyle(fontSize: 16, height: 1.3),
+                  style: TextStyle(fontSize: 15.5, height: 1.35, color: pal.text),
                 ),
               ),
             ),

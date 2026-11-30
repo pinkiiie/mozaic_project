@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
@@ -65,7 +65,7 @@ PersonalityType typeFor(Trait a, Trait b) {
 List<Trait> rankTraits(Map<Trait, int> scores) {
   final list = Trait.values.toList();
   list.sort((a, b) {
-    final byScore = scores[b]!.compareTo(scores[a]!);
+    final byScore = (scores[b] ?? 0).compareTo(scores[a] ?? 0);
     return byScore != 0 ? byScore : a.index.compareTo(b.index);
   });
   return list;
@@ -75,13 +75,13 @@ List<Trait> rankTraits(Map<Trait, int> scores) {
 /// not clear yet. Returns the traits that are tied for the last top-two spot.
 List<Trait> tiedTraits(Map<Trait, int> scores) {
   final ranked = rankTraits(scores);
-  final second = scores[ranked[1]]!;
-  final third = scores[ranked[2]]!;
+  final second = scores[ranked[1]] ?? 0;
+  final third = scores[ranked[2]] ?? 0;
   if (second != third) return [];
-  return Trait.values.where((t) => scores[t] == second).toList();
+  return Trait.values.where((t) => (scores[t] ?? 0) == second).toList();
 }
 
-/// Color of a type's first tile, used for avatars and badges.
+/// Color of a type's first tile, used for avatars and accents.
 Color colorForType(String typeName) {
   for (final t in personalityTypes) {
     if (t.name == typeName) return t.first.color;

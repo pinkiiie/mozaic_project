@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../theme.dart';
@@ -6,6 +6,7 @@ import '../widgets/aurora_background.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/logo_image.dart';
 import '../widgets/mozaic_buttons.dart';
+import '../widgets/y2k_visuals.dart';
 import 'login_screen.dart';
 import 'quiz_screen.dart';
 
@@ -14,43 +15,50 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     return Scaffold(
       body: AuroraBackground(
+        pattern: 'stars',
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 8),
-                    const LogoImage.full(width: 360),
-                    const SizedBox(height: 24),
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: ThemeModeButton(),
+                    ),
+                    const SizedBox(height: 10),
+                    const LogoImage.full(width: 340),
+                    const SizedBox(height: 22),
                     GlassCard(
+                      cardStyle: 'window',
+                      windowTitle: 'MOZAIC_OS // V2.000',
                       child: Column(
                         children: [
                           Text(
-                            'Discover your Personality Type',
+                            'Your MySpace-freedom social universe.',
                             textAlign: TextAlign.center,
-                            style: MozaicTheme.display(22),
+                            style: MozaicTheme.display(22, context: context),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Answer 15 quick questions, get your My Mozaic Card '
-                            'and meet people who share your vibe.',
+                          Text(
+                            'Take the 15-question vibe quiz, build a 100% custom profile with your own 5-color hex palette, fonts, photo scrapbooks & Spotify playlist — zero reels, pure culture.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, height: 1.4),
+                            style: TextStyle(fontSize: 15, height: 1.45, color: pal.textMuted),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     SizedBox(
                       width: double.infinity,
                       child: PrimaryButton(
-                        label: 'Take the quiz',
+                        label: 'Take the vibe quiz',
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const QuizScreen()),
@@ -70,10 +78,14 @@ class WelcomeScreen extends StatelessWidget {
                         },
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    TextButton(
+                    const SizedBox(height: 8),
+                    TextButton.icon(
                       onPressed: store.enterDemo,
-                      child: const Text('Try the demo'),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                      label: const Text(
+                        'Jump straight into the live demo',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ],
                 ),

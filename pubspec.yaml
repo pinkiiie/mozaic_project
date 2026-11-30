@@ -12,8 +12,10 @@ dependencies:
   google_fonts: any
   shared_preferences: any
   crypto: any
+  image_picker: ^1.2.4
 
 flutter:
   uses-material-design: true
   assets:
+    - assets/
     - assets/images/

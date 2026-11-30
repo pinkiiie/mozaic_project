@@ -1,12 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../quiz/personality.dart';
 import '../services/matching.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/tab_scaffold.dart';
+import '../widgets/y2k_visuals.dart';
 import 'chat_screen.dart';
 import 'profile_screen.dart';
 
@@ -36,12 +36,12 @@ class _MatchTabState extends State<MatchTab> {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             itemCount: matches.length + 1,
             itemBuilder: (context, i) {
-              if (i == 0) return _header();
+              if (i == 0) return _header(context);
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: _MatchCard(match: matches[i - 1]),
               );
             },
@@ -51,40 +51,64 @@ class _MatchTabState extends State<MatchTab> {
     );
   }
 
-  Widget _header() {
-    Widget chip(String id, String label) {
+  Widget _header(BuildContext context) {
+    final pal = MozaicPalette.of(context);
+    Widget filterBtn(String id, String label) {
       final selected = _filter == id;
-      return ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        selectedColor: MozaicColors.lavender,
-        backgroundColor: Colors.white.withValues(alpha: 0.08),
-        labelStyle: TextStyle(
-          color: selected ? MozaicColors.ink : Colors.white,
-          fontWeight: FontWeight.w700,
+      return GestureDetector(
+        onTap: () => setState(() => _filter = id),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: selected
+                ? pal.accent
+                : (pal.isDark ? Colors.white.withValues(alpha: 0.07) : Colors.white.withValues(alpha: 0.85)),
+            border: Border.all(color: selected ? pal.accent : pal.border, width: 1.1),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? MozaicColors.contrastOn(pal.accent) : pal.text,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
         ),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
-        showCheckmark: false,
-        onSelected: (_) => setState(() => _filter = id),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      padding: const EdgeInsets.only(bottom: 14, left: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Vibe Match', style: MozaicTheme.display(28)),
-          const SizedBox(height: 4),
-          const Text('People whose mosaic fits yours.', style: TextStyle(fontSize: 16)),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Vibe Match', style: MozaicTheme.display(26, context: context)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'People whose custom space & mosaic orbit yours.',
+                      style: TextStyle(fontSize: 14, color: pal.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const ThemeModeButton(compact: true),
+            ],
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              chip('all', 'Everyone'),
-              chip('city', 'My city'),
-              chip('interests', 'Shared interests'),
+              filterBtn('all', 'Everyone'),
+              filterBtn('city', 'My city'),
+              filterBtn('interests', 'Shared interests'),
             ],
           ),
         ],
@@ -100,14 +124,19 @@ class _MatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     final p = match.profile;
-    final color = colorForType(p.typeName);
+    final accent = p.style.accent;
+    final readable = MozaicColors.readableAccent(accent, isDark: pal.isDark);
     final subtitle = [
       '@${p.username}',
       if (p.city.trim().isNotEmpty) p.city,
     ].join(' · ');
 
     return GlassCard(
+      cardStyle: p.style.cardStyle,
+      accentColor: accent,
+      windowTitle: '${p.username.toUpperCase()} · ${match.percent}% MATCH',
       padding: const EdgeInsets.all(16),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => ProfileScreen(profileId: p.id)),
@@ -117,51 +146,112 @@ class _MatchCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Avatar(name: p.name, typeName: p.typeName, size: 48),
+              Avatar(
+                name: p.name,
+                typeName: p.typeName,
+                mediaId: p.avatarMediaId,
+                shape: p.style.avatarShape,
+                accentColor: accent,
+                showOnline: p.isOnline,
+                size: 52,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                    Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                    Text(p.typeName, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+                    Text(
+                      p.name,
+                      style: ProfileFonts.display(p.style.displayFont, 18, color: pal.text),
+                    ),
+                    Text(subtitle, style: TextStyle(color: pal.textMuted, fontSize: 12.5)),
+                    Text(
+                      p.typeName,
+                      style: TextStyle(color: readable, fontWeight: FontWeight.w800, fontSize: 12.5),
+                    ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
-                  color: MozaicColors.mint,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: LinearGradient(colors: [accent, p.style.secondary]),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
                   '${match.percent}%',
-                  style: const TextStyle(color: MozaicColors.ink, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: MozaicColors.contrastOn(accent),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(match.reason, style: const TextStyle(fontSize: 15, height: 1.35)),
+          if (p.anthem != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: accent.withValues(alpha: pal.isDark ? 0.14 : 0.10),
+                border: Border.all(color: accent.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.album_rounded, size: 15, color: readable),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Spinning: ${p.anthem!.title} — ${p.anthem!.artist}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ProfileFonts.mono(11, color: pal.text, weight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(match.reason, style: TextStyle(fontSize: 14.5, height: 1.38, color: pal.text)),
           if (p.interests.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final i in p.interests)
-                  Chip(
-                    label: Text(i),
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: Colors.white.withValues(alpha: 0.10),
-                    side: BorderSide.none,
+                for (final i in p.interests.take(5))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: pal.isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.05),
+                      border: Border.all(color: pal.border),
+                    ),
+                    child: Text(i, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: pal.text)),
                   ),
               ],
             ),
           ],
-          const SizedBox(height: 10),
-          Align(alignment: Alignment.centerRight, child: ConnectButton(profileId: p.id)),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: pal.textMuted),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => ProfileScreen(profileId: p.id)),
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('Visit Space'),
+              ),
+              ConnectButton(profileId: p.id),
+            ],
+          ),
         ],
       ),
     );
@@ -176,29 +266,31 @@ class ConnectButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     final status = store.connectionStatus(profileId);
     final incoming = store.hasIncomingRequestFrom(profileId);
 
     if (status == 'connected') {
-      return FilledButton(
+      return FilledButton.icon(
         style: FilledButton.styleFrom(
           backgroundColor: MozaicColors.mint,
           foregroundColor: MozaicColors.ink,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: const TextStyle(fontWeight: FontWeight.w800),
         ),
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ChatScreen(profileId: profileId)),
+          MaterialPageRoute(builder: (_) => ChatScreen(otherId: profileId)),
         ),
-        child: const Text('Message'),
+        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+        label: const Text('Message'),
       );
     }
     if (status == 'requested' && incoming) {
       return FilledButton(
         style: FilledButton.styleFrom(
-          backgroundColor: MozaicColors.lavender,
-          foregroundColor: MozaicColors.ink,
-          shape: const StadiumBorder(),
+          backgroundColor: pal.accent,
+          foregroundColor: MozaicColors.contrastOn(pal.accent),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: const TextStyle(fontWeight: FontWeight.w800),
         ),
         onPressed: () => store.acceptRequest(profileId),
@@ -206,23 +298,25 @@ class ConnectButton extends StatelessWidget {
       );
     }
     if (status == 'requested') {
-      return const OutlinedButton(
+      return OutlinedButton(
         onPressed: null,
-        style: ButtonStyle(shape: WidgetStatePropertyAll(StadiumBorder())),
-        child: Text('Requested'),
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: const Text('Requested'),
       );
     }
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Colors.white54),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        foregroundColor: pal.text,
+        side: BorderSide(color: pal.borderStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800),
       ),
       onPressed: () {
         store.sendRequest(profileId);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Request sent!')),
+          const SnackBar(content: Text('Vibe request sent!')),
         );
       },
       child: const Text('Connect'),

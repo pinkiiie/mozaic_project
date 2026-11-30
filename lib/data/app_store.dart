@@ -7,26 +7,46 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../quiz/personality.dart';
+import 'media_gallery.dart';
 import 'models.dart';
+import 'music_catalog.dart';
 import 'seed.dart';
 
-const _storageKey = 'mozaic_state_v1';
+const _storageKey = 'mozaic_state_v2';
 
-/// The one place where all app data lives (accounts, profiles, posts,
-/// connections, messages). Data is saved in the browser, so it survives a refresh.
-/// Later this file can be swapped for a real backend (for example Supabase)
-/// without changing the screens.
+/// Central reactive store for Mozaic (theme mode, accounts, customizable MySpace
+/// profiles, Instagram-style visual feed, Vibe Match connections, and rich DMs).
+/// Persisted locally in SharedPreferences so everything survives refreshes.
 class AppStore extends ChangeNotifier {
   final List<Profile> _profiles = [];
   final List<Account> _accounts = [];
   final List<Post> _posts = [];
   final List<Connection> _connections = [];
   final List<Message> _messages = [];
+  final Map<String, String> _chatThemes = {};
+  final Set<String> _typingIds = {};
+
   String? _currentId;
+  bool _isDarkMode = true;
   SharedPreferences? _prefs;
   final Random _rng = Random();
 
-  // ---------- start-up and saving ----------
+  // ---------- Theme Mode (Dark / Light) ----------
+
+  bool get isDarkMode => _isDarkMode;
+
+  void toggleThemeMode() {
+    _isDarkMode = !_isDarkMode;
+    _changed();
+  }
+
+  void setDarkMode(bool dark) {
+    if (_isDarkMode == dark) return;
+    _isDarkMode = dark;
+    _changed();
+  }
+
+  // ---------- Start-up & Persistence ----------
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -36,7 +56,7 @@ class AppStore extends ChangeNotifier {
         _load(jsonDecode(raw) as Map<String, dynamic>);
         return;
       } catch (_) {
-        // Saved data is broken: start again with the demo data.
+        // Saved data invalid or outdated schema: reload fresh seed.
       }
     }
     _loadSeed();
@@ -58,6 +78,10 @@ class AppStore extends ChangeNotifier {
     _messages
       ..clear()
       ..addAll(seed.messages);
+    _chatThemes
+      ..clear()
+      ..addAll(seed.chatThemes);
+    _typingIds.clear();
     _currentId = null;
   }
 
@@ -80,7 +104,15 @@ class AppStore extends ChangeNotifier {
     _messages
       ..clear()
       ..addAll(list('messages', Message.fromJson));
+
+    _chatThemes.clear();
+    final rawThemes = (j['chatThemes'] as Map?) ?? {};
+    for (final e in rawThemes.entries) {
+      _chatThemes[e.key.toString()] = e.value.toString();
+    }
+
     _currentId = j['currentId'] as String?;
+    _isDarkMode = (j['isDarkMode'] as bool?) ?? true;
     if (_profiles.isEmpty) throw const FormatException('empty');
   }
 
@@ -91,7 +123,9 @@ class AppStore extends ChangeNotifier {
       'posts': _posts.map((p) => p.toJson()).toList(),
       'connections': _connections.map((c) => c.toJson()).toList(),
       'messages': _messages.map((m) => m.toJson()).toList(),
+      'chatThemes': _chatThemes,
       'currentId': _currentId,
+      'isDarkMode': _isDarkMode,
     };
     _prefs?.setString(_storageKey, jsonEncode(data));
   }
@@ -104,13 +138,12 @@ class AppStore extends ChangeNotifier {
   String _newId() => '${DateTime.now().microsecondsSinceEpoch}${_rng.nextInt(9999)}';
   int _now() => DateTime.now().millisecondsSinceEpoch;
 
-  /// Brings back the original demo data (and logs out).
   void resetDemoData() {
     _loadSeed();
     _changed();
   }
 
-  // ---------- accounts ----------
+  // ---------- Accounts ----------
 
   bool get loggedIn => me != null;
 
@@ -123,6 +156,8 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  List<Profile> get allProfiles => List.unmodifiable(_profiles);
+
   List<Profile> get others => _profiles.where((p) => p.id != _currentId).toList();
 
   bool isUsernameAvailable(String name) =>
@@ -131,7 +166,6 @@ class AppStore extends ChangeNotifier {
   String _hash(String email, String password) =>
       sha256.convert(utf8.encode('${email.toLowerCase()}|$password')).toString();
 
-  /// Returns an error message, or null when the account was created.
   String? signUp({
     required String email,
     required String password,
@@ -153,6 +187,8 @@ class AppStore extends ChangeNotifier {
       scores: Map<Trait, int>.of(scores),
       typeName: type.name,
       birthYear: birthYear,
+      anthem: musicCatalog.first,
+      isOnline: true,
     );
     _profiles.add(profile);
     _accounts.add(Account(email: e, passwordHash: _hash(e, password), profileId: profile.id));
@@ -161,7 +197,6 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  /// Returns an error message, or null when the login worked.
   String? logIn(String email, String password) {
     final e = email.trim().toLowerCase();
     for (final a in _accounts) {
@@ -184,44 +219,142 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  // ---------- profile ----------
+  // ---------- Full Profile & MySpace Studio Customization ----------
 
   void updateDetails({
     required String displayName,
+    String? pronouns,
     required String city,
     required String bio,
+    String? statusLine,
+    String? badge,
+    String? avatarMediaId,
     required List<String> interests,
   }) {
     final p = me;
     if (p == null) return;
     p.displayName = displayName.trim();
+    if (pronouns != null) p.pronouns = pronouns.trim();
     p.city = city.trim();
     p.bio = bio.trim();
+    if (statusLine != null) p.statusLine = statusLine.trim();
+    if (badge != null) p.badge = badge.trim();
+    if (avatarMediaId != null) p.avatarMediaId = avatarMediaId;
     p.interests = interests;
     _changed();
   }
 
-  void updateCustomization({
-    required String themeId,
-    required List<String> blocks,
-    required List<String> favorites,
-    required String quote,
+  void saveFullProfileCustomization({
+    required ProfileStyle style,
+    required List<ProfileBlock> blocks,
+    List<MusicTrack>? playlist,
+    String? playlistTitle,
+    MusicTrack? anthem,
+    bool clearAnthem = false,
+    String? avatarMediaId,
+    required List<String> topFriends,
+    String? statusLine,
   }) {
     final p = me;
     if (p == null) return;
-    p.themeId = themeId;
-    p.blocks = blocks;
-    p.favorites = favorites;
-    p.quote = quote.trim();
+    p.style = style.copy();
+    p.customBlocks = blocks.map((b) => b.copy()).toList();
+    if (playlist != null) {
+      p.playlist = List<MusicTrack>.of(playlist);
+    } else if (clearAnthem) {
+      p.playlist = [];
+    } else if (anthem != null) {
+      p.playlist = [anthem];
+    }
+    if (playlistTitle != null) {
+      p.playlistTitle = playlistTitle.trim().isEmpty ? 'My Rotation' : playlistTitle.trim();
+    }
+    if (avatarMediaId != null) {
+      p.avatarMediaId = avatarMediaId;
+    }
+    p.topFriends = List<String>.of(topFriends);
+    if (statusLine != null) p.statusLine = statusLine.trim();
     _changed();
   }
 
-  // ---------- posts ----------
+  void updateAvatar(String mediaId) {
+    final p = me;
+    if (p == null) return;
+    p.avatarMediaId = mediaId;
+    _changed();
+  }
+
+  void updateVibeNote(String text, {String mood = '✦', String trackId = ''}) {
+    final p = me;
+    if (p == null) return;
+    final clean = text.trim();
+    if (clean.isEmpty) {
+      p.vibeNote = null;
+    } else {
+      p.vibeNote = VibeNote(
+        text: clean,
+        mood: mood,
+        trackId: trackId,
+        updatedAt: _now(),
+      );
+    }
+    _changed();
+  }
+
+  void addGuestbookEntry(String targetProfileId, String body, {String stickerId = ''}) {
+    final p = me;
+    final target = profileById(targetProfileId);
+    final text = body.trim();
+    if (p == null || target == null || text.isEmpty) return;
+    target.guestbook.insert(
+      0,
+      GuestbookEntry(
+        id: _newId(),
+        authorId: p.id,
+        body: text,
+        stickerId: stickerId,
+        createdAt: _now(),
+      ),
+    );
+    _changed();
+  }
+
+  void voteProfilePoll(String targetProfileId, String blockId, int optionIndex) {
+    final p = me;
+    final target = profileById(targetProfileId);
+    if (p == null || target == null) return;
+    for (final b in target.customBlocks) {
+      if (b.id == blockId && b.type == 'poll') {
+        final votes = Map<String, dynamic>.from((b.data['votes'] as Map?) ?? {});
+        votes[p.id] = optionIndex;
+        b.data['votes'] = votes;
+        _changed();
+        return;
+      }
+    }
+  }
+
+  // ---------- Feed Posts (Instagram x MySpace, Zero Reels) ----------
 
   List<Post> get feed {
     final list = List<Post>.of(_posts);
     list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
+  }
+
+  List<Post> get followingFeed {
+    final ids = <String>{if (_currentId != null) _currentId!};
+    for (final p in connectedPeople) {
+      ids.add(p.id);
+    }
+    if (me != null) ids.addAll(me!.topFriends);
+    return feed.where((post) => ids.contains(post.authorId)).toList();
+  }
+
+  List<Post> get savedFeed {
+    final my = _currentId;
+    if (my == null) return [];
+    return feed.where((post) => post.savedBy.contains(my)).toList();
   }
 
   List<Post> postsBy(String authorId) => feed.where((p) => p.authorId == authorId).toList();
@@ -233,11 +366,34 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  void addPost(String body) {
+  void addRichPost({
+    required String body,
+    String kind = 'bulletin',
+    List<String> mediaIds = const [],
+    MusicTrack? track,
+    String location = '',
+    String moodTag = '',
+    String pollQuestion = '',
+    List<String> pollOptions = const [],
+  }) {
     final p = me;
+    if (p == null) return;
     final text = body.trim();
-    if (p == null || text.isEmpty) return;
-    _posts.add(Post(id: _newId(), authorId: p.id, body: text, createdAt: _now()));
+    if (text.isEmpty && mediaIds.isEmpty && track == null && pollQuestion.trim().isEmpty) return;
+
+    _posts.add(Post(
+      id: _newId(),
+      authorId: p.id,
+      body: text,
+      createdAt: _now(),
+      kind: kind,
+      mediaIds: List<String>.of(mediaIds),
+      track: track,
+      location: location.trim(),
+      moodTag: moodTag.trim(),
+      pollQuestion: pollQuestion.trim(),
+      pollOptions: pollOptions.where((e) => e.trim().isNotEmpty).map((e) => e.trim()).toList(),
+    ));
     _changed();
   }
 
@@ -246,6 +402,29 @@ class AppStore extends ChangeNotifier {
     final post = postById(postId);
     if (p == null || post == null) return;
     if (!post.likedBy.remove(p.id)) post.likedBy.add(p.id);
+    _changed();
+  }
+
+  void ensureLiked(String postId) {
+    final p = me;
+    final post = postById(postId);
+    if (p == null || post == null) return;
+    if (post.likedBy.add(p.id)) _changed();
+  }
+
+  void toggleSave(String postId) {
+    final p = me;
+    final post = postById(postId);
+    if (p == null || post == null) return;
+    if (!post.savedBy.remove(p.id)) post.savedBy.add(p.id);
+    _changed();
+  }
+
+  void votePostPoll(String postId, int optionIndex) {
+    final p = me;
+    final post = postById(postId);
+    if (p == null || post == null) return;
+    post.pollVotes[p.id] = optionIndex;
     _changed();
   }
 
@@ -258,7 +437,7 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  // ---------- connections ----------
+  // ---------- Connections ----------
 
   /// 'none', 'requested' or 'connected'
   String connectionStatus(String otherId) {
@@ -270,8 +449,7 @@ class AppStore extends ChangeNotifier {
   }
 
   bool hasIncomingRequestFrom(String otherId) {
-    return _connections
-        .any((c) => c.a == otherId && c.b == _currentId && c.status == 'requested');
+    return _connections.any((c) => c.a == otherId && c.b == _currentId && c.status == 'requested');
   }
 
   List<Profile> get incomingRequests {
@@ -293,7 +471,6 @@ class AppStore extends ChangeNotifier {
 
     final other = profileById(otherId);
     if (other != null && other.isSeed) {
-      // Demo people accept after a moment and say hello.
       Timer(const Duration(seconds: 2), () {
         final c = _findConnection(my, otherId);
         final user = profileById(my);
@@ -303,7 +480,7 @@ class AppStore extends ChangeNotifier {
           id: _newId(),
           fromId: otherId,
           toId: my,
-          body: 'Hey! Your ${user.typeName} mosaic caught my eye. Nice to meet you!',
+          body: 'Hey! Just checked out your ${user.typeName} space — obsessed with the vibe.',
           createdAt: _now(),
         ));
         _changed();
@@ -330,7 +507,16 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  // ---------- messages ----------
+  // ---------- Rich Messaging ----------
+
+  String chatThemeFor(String otherId) => _chatThemes[otherId] ?? 'chrome';
+
+  void setChatTheme(String otherId, String themeId) {
+    _chatThemes[otherId] = themeId;
+    _changed();
+  }
+
+  bool isTyping(String profileId) => _typingIds.contains(profileId);
 
   List<Profile> get connectedPeople {
     final result = <Profile>[];
@@ -381,45 +567,166 @@ class AppStore extends ChangeNotifier {
     if (changed) _changed();
   }
 
-  void sendMessage(String toId, String body) {
+  void toggleMessageReaction(String messageId, String emoji) {
+    final my = _currentId;
+    if (my == null) return;
+    for (final m in _messages) {
+      if (m.id == messageId) {
+        if (m.reactions[my] == emoji) {
+          m.reactions.remove(my);
+        } else {
+          m.reactions[my] = emoji;
+        }
+        _changed();
+        return;
+      }
+    }
+  }
+
+  void sendRichMessage({
+    required String toId,
+    String body = '',
+    String kind = 'text',
+    String mediaRef = '',
+    MusicTrack? track,
+    int voiceSeconds = 0,
+    String replyToId = '',
+    String replyPreview = '',
+  }) {
     final my = _currentId;
     final text = body.trim();
-    if (my == null || text.isEmpty) return;
-    _messages.add(Message(id: _newId(), fromId: my, toId: toId, body: text, createdAt: _now(), read: true));
+    if (my == null) return;
+    if (kind == 'text' && text.isEmpty) return;
+
+    // Ensure connection exists if replying from Vibe Note or sharing a post
+    if (connectionStatus(toId) == 'none') {
+      _connections.add(Connection(a: my, b: toId, status: 'connected'));
+    }
+
+    final sent = Message(
+      id: _newId(),
+      fromId: my,
+      toId: toId,
+      body: text,
+      createdAt: _now(),
+      kind: kind,
+      mediaRef: mediaRef,
+      track: track,
+      voiceSeconds: voiceSeconds,
+      replyToId: replyToId,
+      replyPreview: replyPreview,
+      read: true,
+    );
+    _messages.add(sent);
     _changed();
 
     final other = profileById(toId);
     if (other != null && other.isSeed) {
-      Timer(Duration(milliseconds: 1500 + _rng.nextInt(1500)), () {
+      // Trigger realistic typing indicator, then context-aware reply
+      Timer(const Duration(milliseconds: 500), () {
+        _typingIds.add(toId);
+        notifyListeners();
+      });
+
+      Timer(Duration(milliseconds: 1800 + _rng.nextInt(1200)), () {
+        _typingIds.remove(toId);
         final user = profileById(my);
-        if (user == null) return;
-        _messages.add(Message(
-          id: _newId(),
-          fromId: toId,
-          toId: my,
-          body: _reply(other, user),
-          createdAt: _now(),
-        ));
+        if (user == null) {
+          notifyListeners();
+          return;
+        }
+
+        // Occasionally react to the user's message too
+        if (kind == 'song') {
+          sent.reactions[toId] = '💿';
+        } else if (kind == 'photo') {
+          sent.reactions[toId] = '🔥';
+        } else if (_rng.nextBool()) {
+          sent.reactions[toId] = const ['❤️', '✨', '👀'][_rng.nextInt(3)];
+        }
+
+        _messages.add(_buildSmartReply(other, user, sent));
         _changed();
       });
     }
   }
 
-  String _reply(Profile bot, Profile user) {
+  Message _buildSmartReply(Profile bot, Profile user, Message incoming) {
+    if (incoming.kind == 'nudge') {
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: 'WHOA okay I felt my whole screen shake!! What\'s up?',
+        createdAt: _now(),
+      );
+    }
+    if (incoming.kind == 'song' && incoming.track != null) {
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: '"${incoming.track!.title}" by ${incoming.track!.artist}?! Instant add to my rotation. Listen to this back:',
+        createdAt: _now(),
+      );
+    }
+    if (incoming.kind == 'voice') {
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: 'Just played your voice note twice haha — totally agree, let\'s do it.',
+        createdAt: _now(),
+      );
+    }
+    if (incoming.kind == 'photo') {
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: 'Wait the lighting in that shot is unreal. Put that in your scrapbook!',
+        createdAt: _now(),
+      );
+    }
+    if (incoming.kind == 'sticker') {
+      final st = stickerById(incoming.mediaRef);
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: '${st.label} energy received ✨',
+        createdAt: _now(),
+      );
+    }
+    if (incoming.kind == 'post_share') {
+      return Message(
+        id: _newId(),
+        fromId: bot.id,
+        toId: user.id,
+        body: 'Haha I saw this on the feed earlier and immediately saved it!',
+        createdAt: _now(),
+      );
+    }
+
     final mine = user.interests.map((e) => e.toLowerCase()).toSet();
     final shared = bot.interests.where((i) => mine.contains(i.toLowerCase())).toList();
     final topic = shared.isNotEmpty
         ? shared.first
         : (bot.interests.isNotEmpty ? bot.interests.first : 'music');
-    final shortType = user.typeName.replaceFirst('The ', '');
     final options = [
-      'Ha, I was just thinking about ${topic.toLowerCase()}! What got you into it?',
-      'Love that. Any ${topic.toLowerCase()} recommendations for me?',
-      "That's such a $shortType thing to say.",
-      'Okay, you have my attention. Tell me more!',
-      'Haha yes! We should plan something this weekend.',
+      'Honestly that is peak ${user.typeName} behavior. Tell me more!',
+      'Wait I was literally just thinking about ${topic.toLowerCase()} today.',
+      'Hold on, did you customize your profile anthem yet? I need new song recs.',
+      'YES! We need a proper hangout this weekend, I\'ll bring my digicam.',
+      'Haha no way — drop a track in here so I can hear the vibe!',
     ];
-    return options[_rng.nextInt(options.length)];
+    return Message(
+      id: _newId(),
+      fromId: bot.id,
+      toId: user.id,
+      body: options[_rng.nextInt(options.length)],
+      createdAt: _now(),
+    );
   }
 }
 

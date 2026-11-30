@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../theme.dart';
@@ -30,7 +30,6 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _error = error);
       return;
     }
-    // Back to the first screen: the auth gate now shows the app.
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
@@ -38,20 +37,21 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return PageScaffold(
       title: 'Welcome back',
+      showThemeToggle: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            decoration: mozaicField('Email'),
+            decoration: mozaicField(context, 'Email'),
           ),
           const SizedBox(height: 14),
           TextField(
             controller: _password,
             obscureText: true,
             onSubmitted: (_) => _submit(),
-            decoration: mozaicField('Password'),
+            decoration: mozaicField(context, 'Password'),
           ),
           if (_error != null) ...[
             const SizedBox(height: 14),
@@ -65,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
               store.enterDemo();
               Navigator.of(context).popUntil((r) => r.isFirst);
             },
-            child: const Text('Or try the demo'),
+            child: const Text('Or jump into the live demo'),
           ),
         ],
       ),

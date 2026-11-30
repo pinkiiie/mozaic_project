@@ -1,11 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import 'data/app_store.dart';
 import 'screens/welcome_screen.dart';
 import 'theme.dart';
 
-/// Look-only mode: runs without a database.
-/// Works: welcome screen, quiz, tie-break question and result screen.
-/// Needs Supabase (use main.dart): sign-up, login, demo, Discover, Vibe Match, Profile.
 void main() => runApp(const PreviewApp());
 
 class PreviewApp extends StatelessWidget {
@@ -13,11 +11,16 @@ class PreviewApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Mozaic preview',
-      debugShowCheckedModeBanner: false,
-      theme: MozaicTheme.dark,
-      home: const WelcomeScreen(),
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => MaterialApp(
+        title: 'Mozaic preview',
+        debugShowCheckedModeBanner: false,
+        theme: MozaicTheme.light,
+        darkTheme: MozaicTheme.dark,
+        themeMode: store.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+        home: const WelcomeScreen(),
+      ),
     );
   }
 }

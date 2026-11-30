@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../quiz/personality.dart';
 import '../theme.dart';
@@ -6,6 +7,7 @@ import '../widgets/aurora_background.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/mosaic_tiles.dart';
 import '../widgets/mozaic_buttons.dart';
+import '../widgets/y2k_visuals.dart';
 import 'quiz_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -16,12 +18,14 @@ class ResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = MozaicPalette.of(context);
     final ranked = rankTraits(scores);
     final top = [ranked[0], ranked[1]];
     final type = typeFor(top[0], top[1]);
 
     return Scaffold(
       body: AuroraBackground(
+        pattern: 'stars',
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -31,19 +35,26 @@ class ResultScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: ThemeModeButton(compact: true),
+                    ),
+                    const SizedBox(height: 10),
                     GlassCard(
-                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+                      cardStyle: 'window',
+                      windowTitle: 'RESULT // PERSONALITY TYPE',
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
                       child: Column(
                         children: [
-                          const Text(
-                            'My Personality Type',
-                            style: TextStyle(
-                              color: MozaicColors.mint,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                          Text(
+                            'MY PERSONALITY TYPE',
+                            style: ProfileFonts.mono(
+                              12,
+                              color: MozaicColors.readableAccent(MozaicColors.mint, isDark: pal.isDark),
+                              weight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           ShaderMask(
                             shaderCallback: (rect) => const LinearGradient(
                               colors: [
@@ -55,16 +66,16 @@ class ResultScreen extends StatelessWidget {
                             child: Text(
                               type.name,
                               textAlign: TextAlign.center,
-                              style: MozaicTheme.display(40),
+                              style: MozaicTheme.display(38, color: Colors.white),
                             ),
                           ),
                           const SizedBox(height: 14),
                           Text(
                             type.description,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 17, height: 1.4),
+                            style: TextStyle(fontSize: 16, height: 1.42, color: pal.text),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 18),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -74,8 +85,8 @@ class ResultScreen extends StatelessWidget {
                                 Chip(
                                   label: Text(t.label),
                                   backgroundColor: t.color,
-                                  labelStyle: const TextStyle(
-                                    color: MozaicColors.ink,
+                                  labelStyle: TextStyle(
+                                    color: MozaicColors.contrastOn(t.color),
                                     fontWeight: FontWeight.w800,
                                   ),
                                   side: BorderSide.none,
@@ -90,11 +101,11 @@ class ResultScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Your mosaic', style: MozaicTheme.display(20)),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Each tile is one of your answers.',
-                            style: TextStyle(fontSize: 15),
+                          Text('Your mosaic', style: MozaicTheme.display(20, context: context)),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Each tile represents one of your answers.',
+                            style: TextStyle(fontSize: 14, color: pal.textMuted),
                           ),
                           const SizedBox(height: 16),
                           MosaicTiles(scores: scores),
@@ -116,7 +127,7 @@ class ResultScreen extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    Text('${t.label} ${scores[t]}'),
+                                    Text('${t.label} ${scores[t]}', style: TextStyle(color: pal.text)),
                                   ],
                                 ),
                             ],
@@ -126,7 +137,7 @@ class ResultScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     PrimaryButton(
-                      label: 'Save my card and create my profile',
+                      label: 'Save my card & build my space',
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => SignUpScreen(scores: scores)),
@@ -135,13 +146,16 @@ class ResultScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     SecondaryButton(
-                      label: 'Share my card',
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Sharing the card comes in the next step.'),
-                          ),
+                      label: 'Copy result',
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: "I got ${type.name} on Mozaic! ${type.description}"),
                         );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Result copied to clipboard!')),
+                          );
+                        }
                       },
                     ),
                     const SizedBox(height: 6),
@@ -151,7 +165,7 @@ class ResultScreen extends StatelessWidget {
                           MaterialPageRoute(builder: (_) => const QuizScreen()),
                         );
                       },
-                      child: const Text('Try again'),
+                      child: const Text('Retake quiz'),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
