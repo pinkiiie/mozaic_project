@@ -1,0 +1,19 @@
+name: mozaic
+description: Mozaic, a social app for sharing your vibe.
+publish_to: 'none'
+version: 0.2.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: any
+  shared_preferences: any
+  crypto: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

@@ -1,0 +1,20 @@
+MOZAIC FULL APP - HOW TO RUN (Windows, VS Code)
+
+1. Unzip this file (right-click > Extract All).
+2. Open VS Code > File > Open Folder > choose the "mozaic_full" folder
+   (the one that contains lib, web, assets and pubspec.yaml).
+   If VS Code asks "Do you trust the authors?", click Yes.
+3. Press Ctrl+Shift+P, type  Flutter: Get Packages  and press Enter. Wait until it finishes.
+4. Click the "Run and Debug" icon on the left (triangle with a bug).
+   At the top choose:  Mozaic app (Chrome)   and click the green triangle.
+5. Chrome opens with the app (the first time takes a few minutes).
+6. To stop: click the red square at the top of VS Code.
+
+NO DATABASE NEEDED: the app comes with demo people, posts and messages, and saves
+everything in your browser. Try:  "Try the demo"  or  quiz > create an account.
+
+Start over with the original demo data: Profile tab > "Reset demo data".
+
+LOGOS: they are in assets/images/ (logo_full.png, logo_text.png, app_icon.png).
+To replace one (for example the fixed logo_text.png), copy your new file over the old
+one with the SAME file name, then press R in the terminal (or stop and run again).

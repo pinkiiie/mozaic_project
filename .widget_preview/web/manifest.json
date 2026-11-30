@@ -1,0 +1,12 @@
+{
+  "name": "Mozaic",
+  "short_name": "Mozaic",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000305",
+  "theme_color": "#B39EF7",
+  "description": "Find your vibe.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": []
+}
