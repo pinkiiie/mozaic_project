@@ -22,5 +22,5 @@ Used exactly as designed (only renamed):
 - assets/images/app_icon.png and web/favicon.png (browser tab icon)
 
 ## Not built yet
-Sharing the card as an image, photo uploads, real accounts on a server, notifications,
+Sharing the card as an image, real accounts on a server, notifications,
 moderation tools, the Plus subscription screens.
