@@ -6,7 +6,7 @@
 - Feed: posts, likes, comments
 - Vibe Match: ranked people with "why you match", filters, Connect / Requested / Accept / Message
 - Messages: requests, chats, unread badges. Demo people accept requests and reply after a moment
-- Profile: themed profile page (5 themes), blocks you can show, hide and reorder, favorites, quote
+- Profile: themed profile page, blocks you can show, hide and reorder, favorites, quote
 - My Mozaic Card (drawn in code; the final card designs can replace it later)
 
 ## How the data works
@@ -16,7 +16,7 @@ The same file is the one to replace if a real backend (for example Supabase) is 
 The old Supabase setup is kept in `later_supabase/`.
 
 ## Logos
-Used exactly as designed (only renamed):
+Used exactly as designed:
 - assets/images/logo_full.png  (welcome screen)
 - assets/images/logo_text.png  (feed header, card)
 - assets/images/app_icon.png and web/favicon.png (browser tab icon)
